@@ -1378,6 +1378,14 @@ function drawTitle(t) {
   ctx.fillText('or click / tap the screen', W / 2, 572);
   ctx.font = '600 15px ' + FONT_B; ctx.fillStyle = 'rgba(255,235,210,0.55)';
   ctx.fillText('Pickup boxes hand out boost, shield and slip trap · finish 3 laps to win', W / 2, 632);
+
+  // footer hint strip
+  const footW = 420, footH = 30, footY = H - 58;
+  panel(W / 2 - footW / 2, footY, footW, footH, 15, 'rgba(14,8,32,0.78)', 'rgba(255,190,120,0.4)');
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '800 15px ' + FONT_B; ctx.fillStyle = '#ffe2a6';
+  ctx.fillText('WASD drive - SHIFT drift - SPACE item', W / 2, footY + footH / 2 + 1);
+  ctx.textBaseline = 'alphabetic';
 }
 
 function drawResults(t) {
