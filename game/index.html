@@ -500,27 +500,46 @@ function updateBoxes(dt) {
 }
 
 /* ---- collisions between karts, walls, and off-road slowdown ---- */
+// Kart footprint in track units: offset 1 = half the road width, SEG = one segment of length.
+// The drawn kart is about 0.15 offset wide; the collision box is a touch wider so karts
+// visibly touch before they can overlap, and about 0.84 segments long nose to tail.
+const KART_HALF_W = 0.17;
+const KART_HALF_L = SEG * 0.42;
 function collideRacers(dt) {
   const rs = race.racers;
-  for (let i = 0; i < rs.length; i++) {
-    const a = rs[i];
-    if (a.trapCooldown > 0) a.trapCooldown -= dt;
-    for (let j = i + 1; j < rs.length; j++) {
-      const b = rs[j];
-      const dz = b.totalDist - a.totalDist;
-      if (Math.abs(dz) > SEG * 0.55) continue;
-      const dOff = b.offset - a.offset;
-      if (Math.abs(dOff) > 0.40) continue;
-      // push apart sideways, a little momentum exchange for the kart behind
-      const dir = dOff >= 0 ? 1 : -1;
-      a.offset = clamp(a.offset - dir * 0.075, -2.3, 2.3);
-      b.offset = clamp(b.offset + dir * 0.075, -2.3, 2.3);
-      const behind = dz >= 0 ? a : b, ahead = dz >= 0 ? b : a;
-      if (behind.speed > ahead.speed && ahead.speed > 0) behind.speed = Math.min(behind.speed, ahead.speed * 0.93);
-      if ((a.isPlayer || b.isPlayer) && race.hitCooldown <= 0) {
-        race.hitCooldown = 0.22;
-        Sfx.bump(a.isPlayer || b.isPlayer ? 0.6 : 0.3);
-        if (a.isPlayer || b.isPlayer) race.shake = Math.max(race.shake, 0.12);
+  for (const a of rs) if (a.trapCooldown > 0) a.trapCooldown -= dt;
+  // two passes so a packed start settles instead of leaving one pair still overlapping
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 0; i < rs.length; i++) {
+      const a = rs[i];
+      for (let j = i + 1; j < rs.length; j++) {
+        const b = rs[j];
+        const dz = b.totalDist - a.totalDist;
+        if (Math.abs(dz) >= KART_HALF_L * 2) continue;
+        const dOff = b.offset - a.offset;
+        if (Math.abs(dOff) >= KART_HALF_W * 2) continue;
+        // boxes overlap: resolve along whichever axis is penetrated least (normalised),
+        // moving exactly the penetration depth -- no fixed shove, so no frame-to-frame jitter
+        const penX = KART_HALF_W * 2 - Math.abs(dOff);
+        const penZ = KART_HALF_L * 2 - Math.abs(dz);
+        if (penX / (KART_HALF_W * 2) <= penZ / (KART_HALF_L * 2)) {
+          const dir = dOff >= 0 ? 1 : -1;
+          a.offset = clamp(a.offset - dir * penX / 2, -2.3, 2.3);
+          b.offset = clamp(b.offset + dir * penX / 2, -2.3, 2.3);
+          // if a wall clamp ate one side's movement, give the rest to the other kart
+          const left = KART_HALF_W * 2 - Math.abs(b.offset - a.offset);
+          if (left > 0) b.offset = clamp(b.offset + dir * left, -2.3, 2.3);
+        } else {
+          // nose-to-tail: the kart behind is held behind the kart ahead, it cannot pass through
+          const behind = dz >= 0 ? a : b, ahead = dz >= 0 ? b : a;
+          behind.totalDist -= penZ;
+          if (behind.speed > ahead.speed) behind.speed = ahead.speed > 0 ? ahead.speed * 0.96 : behind.speed * 0.5;
+        }
+        if ((a.isPlayer || b.isPlayer) && race.hitCooldown <= 0) {
+          race.hitCooldown = 0.22;
+          Sfx.bump(0.6);
+          race.shake = Math.max(race.shake, 0.12);
+        }
       }
     }
   }
@@ -1633,14 +1652,17 @@ function drawRivalKarts(seg) {
   if (!seg.cars.length) return;
   const p1 = seg.p1.screen;
   if (p1.w < 3) return;
-  const u = p1.scale * H * 0.5;
-  for (const r of seg.cars) {
+  const p2 = seg.p2.screen;
+  // far karts first within the segment, so nearer karts paint over them consistently
+  const cars = seg.cars.slice().sort((a, b) => b._frac - a._frac);
+  for (const r of cars) {
     if (r.isPlayer) continue;
     const frac = r._frac;
-    const p2 = seg.p2.screen;
     const sx = lerp(p1.x, p2.x, frac) + r.offset * lerp(p1.w, p2.w, frac);
     const sy = lerp(p1.y, p2.y, frac);
-    const w = clamp(u * 580, 18, 360);
+    // interpolate the scale across the segment too: using only p1 made the kart's size
+    // jump at every segment boundary, which read as flickering at the start
+    const w = clamp(lerp(p1.scale, p2.scale, frac) * H * 0.5 * 580, 18, 360);
     if (sy < -80 || sy > H + 80) continue;
     withClip(seg.clip, () => {
       drawKart(sx, sy, w, r, {
@@ -1945,15 +1967,23 @@ function render() {
   // the grass below the last drawn segment down to the bottom of the screen
   if (maxY < H) { /* the nearest segment's ground stripe already reaches the bottom in practice */ }
 
-  // 3) sprites and karts, far to near
+  // 3) sprites and karts, far to near. Karts are drawn for every projected segment in
+  // range, not only the segments whose road strip was drawn: the nearest strips are
+  // skipped (below the screen), and a kart on one used to pop in and out at segment
+  // boundaries -- the flickering pack at the start.
   const animT = race.raceTime + race.titleClock;
-  for (let n = drawn.length - 1; n >= 0; n--) {
-    const seg = drawn[n];
-    for (let k = 0; k < seg.traps.length; k++) drawTrap(seg.traps[k], seg);
-    for (let k = 0; k < seg.boxes.length; k++) { const bx = seg.boxes[k]; if (bx.alive) drawBox(bx, seg, animT); }
-    drawRivalKarts(seg);
-    for (let k = 0; k < seg.sprites.length; k++) drawSprite(seg.sprites[k], seg);
-    if (seg.arch) drawArch(seg);
+  const drawnSet = new Set(drawn);
+  for (let n = CFG.DRAW_DIST - 1; n >= 0; n--) {
+    const seg = segments[(base.index + n) % N];
+    if (drawnSet.has(seg)) {
+      for (let k = 0; k < seg.traps.length; k++) drawTrap(seg.traps[k], seg);
+      for (let k = 0; k < seg.boxes.length; k++) { const bx = seg.boxes[k]; if (bx.alive) drawBox(bx, seg, animT); }
+    }
+    if (seg.p1.camera.z > CFG.CAM_DEPTH) drawRivalKarts(seg);
+    if (drawnSet.has(seg)) {
+      for (let k = 0; k < seg.sprites.length; k++) drawSprite(seg.sprites[k], seg);
+      if (seg.arch) drawArch(seg);
+    }
   }
   // 4) homing seagull / particles behind the player, in screen space
   drawParticles(false);
@@ -2288,7 +2318,7 @@ function update(dt) {
     updateParticles(dt);
     return;
   }
-  if (race.state === STATE.COUNTDOWN) { updateCountdown(dt); updateParticles(dt); return; }
+  if (race.state === STATE.COUNTDOWN) { updateCountdown(dt); updateCarSegments(race.player); updateParticles(dt); return; }
   if (race.state === STATE.RACING) { updateRacing(dt); updateParticles(dt); return; }
   if (race.state === STATE.FINISHED) { race.titleClock += dt; updateFinished(dt); return; }
   // PAUSED: nothing moves
