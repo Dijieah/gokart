@@ -42,7 +42,7 @@ const CFG = {
   TOTAL_LAPS: 3,
   RACERS: 8,
   MAX_SPEED: 200 * 14,                   // 14 segments a second at full throttle: about 20 s a lap
-  ACCEL: 200 * 60 / 4.2,
+  ACCEL: 200 * 60 / 4.2, // legacy scale; live throttle uses the tapered curve in updatePlayer
   BRAKE: 200 * 60 * 1.1,
   DECEL: 200 * 60 / 6.5,
   OFFROAD_DECEL: 200 * 60 * 0.95,
@@ -284,6 +284,7 @@ const race = {
   state: STATE.TITLE,
   raceTime: 0,            // race clock, fixed steps, only while RACING
   countdown: 0,           // seconds elapsed in COUNTDOWN
+  rev: 0,                 // grid rev level 0..1 (sound/launch only, never pre-loads speed)
   msg: null,              // { text, sub, color, t, dur, big }
   racers: [], player: null, traps: [], particles: [],
   seed: 1,
@@ -308,6 +309,7 @@ function makeRacer(index, drv) {
     drifting: false, driftDir: 0, driftTimer: 0, driftTier: 0, driftSteer: 0, driftYaw: 0,
     visualSteer: 0, wobblePhase: index * 1.7, offroad: false, bump: 0,
     boostFlare: 0, wheelRot: 0, skill: drv.skill, aggr: drv.aggr, style: drv.style,
+    reaction: 0, launchTimer: 0, launchGrip: 1, // launch phase: reaction delay + clutch grip ramp
     skipFinish: false,
   };
 }
@@ -327,6 +329,7 @@ function resetRace(seed) {
   visRnd = makePrng((race.seed ^ 0x9E3779B9) >>> 0);
   race.raceTime = 0;
   race.countdown = 0;
+  race.rev = 0;
   race.lastBeep = 4;
   race.msg = null;
   race.traps.length = 0;
@@ -592,6 +595,7 @@ function checkLaps(r, eventSink) {
 function updatePlayer(r, input, dt) {
   const seg = segAt(r.totalDist + SEG * 0.5);
   tickRacerTimers(r, dt);
+  if (r.launchTimer > 0) r.launchTimer = Math.max(0, r.launchTimer - dt);
   const spinning = r.spinTimer > 0;
   let steerTarget = 0, throttle = 0, brake = 0;
   if (spinning && !r.isPlayer) steerTarget = 0;
@@ -644,7 +648,11 @@ function updatePlayer(r, input, dt) {
   if (spinning) {
     r.speed = approach(r.speed, CFG.MAX_SPEED * 0.22, dt * CFG.MAX_SPEED * 1.2);
   } else if (throttle) {
-    r.speed = approach(r.speed, target, dt * (r.boostTimer > 0 ? CFG.MAX_SPEED * 1.9 : CFG.ACCEL));
+    // tapered torque curve: strong pull off the line, easing near top speed
+    // (~2.6 s to 90% instead of the old ~1 s linear launch); launch grip ramps in
+    const grip = r.launchTimer > 0 ? r.launchGrip + (1 - r.launchGrip) * (1 - r.launchTimer / 1.1) : 1;
+    const torque = CFG.MAX_SPEED * (0.52 - 0.30 * clamp(speedPct, 0, 1)) * grip;
+    r.speed = approach(r.speed, target, dt * (r.boostTimer > 0 ? CFG.MAX_SPEED * 1.15 : torque));
   } else if (brake) {
     if (r.speed > 0) r.speed = approach(r.speed, 0, dt * CFG.BRAKE);
     else r.speed = approach(r.speed, -CFG.MAX_SPEED * 0.22, dt * CFG.ACCEL * 0.8);
@@ -686,6 +694,8 @@ function endDrift(r, release) {
 /* ---- AI update: steer along the road, slower through bends, gentle rubber band ---- */
 function updateAI(ai, dt) {
   tickRacerTimers(ai, dt);
+  if (ai.launchTimer > 0) ai.launchTimer = Math.max(0, ai.launchTimer - dt);
+  if (ai.reaction > 0) { ai.reaction -= dt; ai.speed = approach(ai.speed, 0, dt * CFG.MAX_SPEED); return; }
   const seg = segAt(ai.totalDist);
   // look ahead: the sharpest bend over the next ~10 segments
   let maxBend = Math.abs(seg.curve);
@@ -712,7 +722,9 @@ function updateAI(ai, dt) {
   if (ai.spinTimer > 0) {
     ai.speed = approach(ai.speed, CFG.MAX_SPEED * (ai.finished ? 0.15 : 0.22), dt * CFG.MAX_SPEED * 1.2);
   } else {
-    ai.speed = approach(ai.speed, targetSpeed, dt * CFG.MAX_SPEED * 0.55);
+    const aiGrip = ai.launchTimer > 0 ? ai.launchGrip + (1 - ai.launchGrip) * (1 - ai.launchTimer / 1.1) : 1;
+    const aiTorque = CFG.MAX_SPEED * (0.46 - 0.24 * clamp(ai.speed / CFG.MAX_SPEED, 0, 1)) * aiGrip;
+    ai.speed = approach(ai.speed, targetSpeed, dt * aiTorque);
   }
   ai.totalDist += ai.speed * dt;
 
@@ -837,6 +849,9 @@ function emitPlayerParticles(dt, r) {
       if (r.boostTimer > 0) spawnParticle('flame', x, cy + 18, (visRnd() - 0.5) * 40, 120 + visRnd() * 120, 0.16 + visRnd() * 0.12, 8 + visRnd() * 7, visRnd() < 0.5 ? '#ffd166' : '#ff8a3d', 0, (visRnd() - 0.5) * 8);
       else spawnParticle('puff', x, cy + 12, (visRnd() - 0.5) * 30, 46 + visRnd() * 46, 0.35 + visRnd() * 0.25, 7 + visRnd() * 6, 'rgba(255,243,224,0.55)', -20, 0);
     }
+  }
+  if (r.launchTimer > 0 && r.launchGrip < 0.75 && race.accelHeld && visRnd() < dt * 34) {
+    spawnParticle('puff', cx + (visRnd() < 0.5 ? -52 : 52), cy + 14, (visRnd() - 0.5) * 90, 30 + visRnd() * 50, 0.55, 11 + visRnd() * 8, 'rgba(255,243,224,0.5)', -16, 0);
   }
   if (r.drifting) {
     const rate = 24 + r.driftTier * 16;
@@ -1880,6 +1895,18 @@ function drawCountdown() {
   ctx.strokeText(txt, 0, 0);
   ctx.fillStyle = col; ctx.fillText(txt, 0, 0);
   ctx.restore();
+  if (c < 3) {
+    // rev bar: keep the needle in the green band for a clean launch
+    const bw = 340, bx = W / 2 - bw / 2, by = H * 0.30 + 128;
+    ctx.save();
+    ctx.fillStyle = 'rgba(14,22,34,0.78)'; ctx.fillRect(bx - 8, by - 26, bw + 16, 58);
+    ctx.fillStyle = 'rgba(255,243,224,0.22)'; ctx.fillRect(bx, by, bw, 14);
+    ctx.fillStyle = 'rgba(125,255,176,0.55)'; ctx.fillRect(bx + bw * 0.55, by, bw * 0.30, 14);
+    ctx.fillStyle = race.rev > 0.92 ? '#ff6b5b' : '#ffd166'; ctx.fillRect(bx, by, bw * clamp(race.rev, 0, 1), 14);
+    ctx.font = '700 19px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff3e0'; ctx.fillText('HOLD W / UP - KEEP REV IN THE GREEN', W / 2, by - 13 + 32);
+    ctx.restore();
+  }
   if (c >= 3) {
     ctx.save(); ctx.translate(W / 2, H * 0.30 + 118);
     ctx.font = '700 40px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -2244,13 +2271,28 @@ function onRaceEvent(kind, arg) {
 function updateCountdown(dt) {
   race.countdown += dt;
   const p = race.player;
-  // rev the engine while the throttle is held on the grid
-  if (input.up) { p.speed = approach(p.speed, CFG.MAX_SPEED * 0.42, dt * CFG.MAX_SPEED * 2.2); }
-  else p.speed = approach(p.speed, 0, dt * CFG.MAX_SPEED * 2.2);
+  // karts stay planted on the grid: throttle only revs the engine, no pre-loaded speed
+  race.rev = clamp(race.rev + (input.up ? dt * 1.35 : -dt * 2.1), 0, 1);
+  for (const r of race.racers) r.speed = 0;
+  if (!race.muted) Sfx.engine(0.12 + race.rev * 0.8, true);
+  emitPlayerParticles(dt, p);
   // beeps at 3, 2, 1 and the GO
   const stage = Math.ceil(3 - race.countdown);
   if (race.countdown < 3 && stage !== race.lastBeep && stage >= 0) { race.lastBeep = stage; Sfx.beep(false); }
-  if (race.countdown >= 3) setState(STATE.RACING);
+  if (race.countdown >= 3) {
+    // launch quality from rev at GO: green band = clean bite, redline = wheelspin, idle = bogged down
+    p.launchTimer = 1.1;
+    p.launchGrip = race.rev >= 0.55 && race.rev <= 0.85 ? 1.12 : race.rev > 0.92 ? 0.60 : race.rev < 0.30 ? 0.80 : 0.95;
+    if (p.launchGrip < 0.75) { race.shake = Math.max(race.shake, 0.22); setMessage('WHEELSPIN!', { size: 44, color: '#ff6b5b', dur: 0.9 }); }
+    else if (p.launchGrip > 1.05) setMessage('CLEAN LAUNCH!', { size: 44, color: '#7dffb0', dur: 0.9 });
+    for (let i = 1; i < race.racers.length; i++) {
+      const ai = race.racers[i];
+      ai.reaction = 0.14 + (1 - ai.skill) * 2.2 + logicRnd.range(0, 0.18);
+      ai.launchTimer = 1.1;
+      ai.launchGrip = logicRnd.range(0.88, 1.05);
+    }
+    setState(STATE.RACING);
+  }
 }
 
 function updateRacing(dt) {
@@ -2445,9 +2487,9 @@ function stageShot(kind, seed) {
     resetRace(seed);
     race.state = STATE.COUNTDOWN;
     race.countdown = 3.1; // frozen on the GO! moment: all eight karts on the grid, engines revving
-    p.speed = CFG.MAX_SPEED * 0.42;
+    race.rev = 0.72; p.speed = 0;
     p.boostFlare = 0.9;
-    for (let i = 1; i < race.racers.length; i++) race.racers[i].speed = CFG.MAX_SPEED * 0.3;
+    for (let i = 1; i < race.racers.length; i++) race.racers[i].speed = 0;
   } else if (kind === 'race') {
     // mid-race pose: player 3rd on lap 2, carving the container canyon S bend at ~85% speed,
     // boost held, two rivals nose-to-tail ahead and one on the shoulder, item boxes in front
