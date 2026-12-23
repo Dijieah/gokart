@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SUNSET HARBOR GP 落日港湾大奖赛</title>
+<title>SUNSET HARBOR GP</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #070b14; }
   #game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; outline: none; }
@@ -16,7 +16,7 @@
 <script>
 'use strict';
 /* =====================================================================
-   SUNSET HARBOR GP 落日港湾大奖赛
+   SUNSET HARBOR GP
    A single-file pseudo-3D kart racer. Sections:
      1. CFG, palette and helpers        5. Items, pickups and hazards
      2. Seeded PRNG                     6. Particles
@@ -2038,9 +2038,9 @@ function drawTitle() {
   ctx.fillStyle = '#ff6b5b'; ctx.fillText('SUNSET HARBOR GP', 0, 4);
   ctx.fillStyle = '#ffb347'; ctx.fillText('SUNSET HARBOR GP', 0, -3);
   ctx.fillStyle = '#fff3e0'; ctx.fillText('SUNSET HARBOR GP', 0, -8);
-  ctx.font = '700 30px ' + FONT_CJK;
-  ctx.lineWidth = 8; ctx.strokeStyle = '#14202e'; ctx.strokeText('落日港湾大奖赛', 0, 62);
-  ctx.fillStyle = '#ffd166'; ctx.fillText('落日港湾大奖赛', 0, 62);
+  ctx.font = '700 26px ' + FONT;
+  ctx.lineWidth = 8; ctx.strokeStyle = '#14202e'; ctx.strokeText('HARBOR GRAND PRIX', 0, 62);
+  ctx.fillStyle = '#ffd166'; ctx.fillText('HARBOR GRAND PRIX', 0, 62);
   ctx.restore();
 
   // controls card

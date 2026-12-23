@@ -1,4 +1,8 @@
-# SUNSET HARBOR GP 落日港湾大奖赛
+# SUNSET HARBOR GP
+
+[![make.fun · best-kart-racer-game-20261222-1600](https://make.fun/badge/best-kart-racer-game-20261222-1600.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
+[![rank](https://make.fun/badge/best-kart-racer-game-20261222-1600/Dijieah/gokart/rank.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
+[![reward](https://make.fun/badge/best-kart-racer-game-20261222-1600/Dijieah/gokart/reward.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
 
 A pseudo-3D kart racer set in a container harbor at dusk. You drive a coral-red kart from the last slot on an eight-kart grid against seven named AI rivals over three laps of a winding pier circuit, grabbing glowing pickup boxes and fighting for the finish line under the lighthouse arch.
 

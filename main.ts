@@ -1,4 +1,4 @@
-// SUNSET HARBOR GP 落日港湾大奖赛: a make.fun best-kart-racer entry and a pseudo-3D kart racer
+// SUNSET HARBOR GP: a make.fun best-kart-racer entry and a pseudo-3D kart racer
 // set in a sunset container harbor. The game is game/index.html, one self-contained file with
 // inline JS/CSS, no library and no network request, playable offline from file://. Segment-based
 // pseudo-3D road (curves, hills, drawbridge, lighthouse hairpin), 8 karts on a starting grid
