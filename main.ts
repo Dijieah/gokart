@@ -1,9 +1,18 @@
-// SUNSET HARBOR GP: a pseudo-3D kart racer set in a sunset harbor, with 8 karts on the grid
-// (you plus 7 AI rivals), pickup items on the road (boost, shield and slip traps) and a 3-lap race
-// to the finish. It is a single self-contained canvas game in game/index.html, plain static files
-// a desktop browser loads offline, with no network request. This program copies game/ and
+// SUNSET HARBOR GP 落日港湾大奖赛: a make.fun best-kart-racer entry and a pseudo-3D kart racer
+// set in a sunset container harbor. The game is game/index.html, one self-contained file with
+// inline JS/CSS, no library and no network request, playable offline from file://. Segment-based
+// pseudo-3D road (curves, hills, drawbridge, lighthouse hairpin), 8 karts on a starting grid
+// (you in coral red against seven named rivals: CAPTAIN RUE, MISO, PICO, JUNIPER, BARNACLE, SOL,
+// WREN), 3 laps with lap counter, live position, race/lap/best timers, speedometer, minimap and
+// rival board. WASD/arrows steer, Shift while steering drifts and releases a boost (two charge
+// tiers), Space (or clicking the item slot) uses a held item. Pickup boxes hand out Turbo Kite
+// (boost), Bubble Shield (block one trap) and Tide Trap (a slip trap dropped behind you); the
+// roll is weighted by position. 3-2-1-GO countdown, FINAL LAP banner, finish results table,
+// R/Enter restart, P/Esc pause, M mute, WebAudio-synthesised engine and effects. Screenshot
+// poses: ?shot (race), ?shot=title, ?shot=finish, ?shot=countdown (=grid), each staged on a
+// fixed seed with window.__SHOT_READY__ set and no audio. This program copies game/ and
 // screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library.
+// judge reads, with the vendored make.fun library (dossier logic unchanged).
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:

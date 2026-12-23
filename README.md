@@ -1,63 +1,83 @@
-# SUNSET HARBOR GP
+# SUNSET HARBOR GP 落日港湾大奖赛
 
-A pseudo-3D kart racer set in a container harbor at sunset. You drive one kart against seven AI rivals over three laps of a winding street circuit, grabbing pickup boxes and fighting for the finish line.
+A pseudo-3D kart racer set in a container harbor at dusk. You drive a coral-red kart from the last slot on an eight-kart grid against seven named AI rivals over three laps of a winding pier circuit, grabbing glowing pickup boxes and fighting for the finish line under the lighthouse arch.
 
-The whole game is one self-contained file, `game/index.html`: plain canvas 2D and JavaScript, no dependencies, no build step and no network requests.
+The whole game is one self-contained file, `game/index.html`: inline JavaScript and CSS, canvas 2D, no dependencies, no build step and no network requests. It plays offline straight from `file://`.
 
 ## The race
 
-Eight karts line up on the grid: you, plus MAKO, SAFFRON, VIOLET, COBALT, LIME, CORAL and PEARL. A three-second countdown starts the race. The road bends left and right, and centrifugal force pushes you toward the outside of each turn, so lift off or steer into the bend to hold your line. A lap counts when you cross the start line; three laps finish the race. The results screen shows every driver's total time and best lap.
+Eight karts line up in two columns on the grid: you (`YOU`, coral red) plus CAPTAIN RUE, MISO, PICO, JUNIPER, BARNACLE, SOL and WREN, each with their own colour and driving style. A 3-2-1-GO countdown starts the race; you can rev the engine during it but the karts stay put until GO.
 
-Things that slow you down:
+The road is built from segments and bends and rises around the harbor: the start/finish straight with the `SUNSET HARBOR GP` arch, the container canyon S-bends, a drawbridge with crane frames, boost arrows and rope rails, the lighthouse hairpin, and the return straight along the harbor wall. Bend too fast and centrifugal force pushes you toward the outside; run off the tarmac onto the grass and your top speed drops until you are back on the road. Three laps finish the race; the results screen lists all eight drivers.
 
-- Running wide off the road drops your top speed to a third until you are back on the tarmac.
-- Rear-ending a rival costs you speed and gives them a small nudge.
-- Driving through a slip trap sends you slipping for a moment and halves your pace.
+What is on the road:
 
-The HUD keeps your lap, position, race time, best lap, a progress bar with every kart on it, your speed and a drift charge meter on screen.
+- **Item boxes** float in rows of three across the lanes. Driving through one hands you a random item. The box comes back after five seconds. A box is only consumed when your item slot is empty.
+- **Boost arrows** on the drawbridge give a free short boost when you cross them.
+- **Tide traps** (dropped by you or a rival) sit on the road for 22 seconds. Hitting a trap spins you out for about a second; a Bubble Shield absorbs the trap instead.
 
 ## Controls
 
 | Key | Action |
 | --- | --- |
-| WASD or arrow keys | Throttle, brake and steer |
-| Shift (hold while steering) | Drift, then release to fire a drift boost |
-| Space | Use the held item, or start the race from the title and results screens |
-| Enter | Start or restart the race |
-| R | Restart the race |
-| M | Mute or unmute audio |
+| Up / W | Accelerate |
+| Down / S | Brake, then reverse |
+| Left / Right or A / D | Steer |
+| Shift (hold while steering) | Drift; release Shift to fire the saved boost |
+| Space, or click the item slot | Use the held item |
+| Enter | Start the race from the title, restart from the results |
+| R | Restart the race at any time |
+| P or Esc | Pause / resume; Esc on the results screen returns to the title |
+| M | Mute or unmute all audio |
 
-Clicking or tapping the screen also starts the race and wakes up browser audio. Driving needs a keyboard; there are no on-screen touch controls. The title screen shows a one-line key summary above the full controls card.
+Clicking the title screen also starts the race (and unlocks audio). The window loses focus, or the tab is hidden, mid-race and the race pauses itself.
 
 ### Drift boost
 
-Hold Shift while steering at speed to start a drift. The drift gauge fills in about a second if you keep holding it. Let go of Shift and the charge becomes a short speed boost: about half a second at the minimum charge, up to one and a half seconds at full. Letting go below 30 percent charge gives nothing.
+Hold Shift while steering at speed to settle into a slide. Keep Shift held to charge: the drift meter turns blue at about 0.85 seconds and orange at about 1.65 seconds; steering the other way while Shift is still held swings the slide the other way. Release Shift to fire the saved boost, 0.9 seconds at the blue tier and 1.6 seconds at the orange tier. Letting go below the first tier gives nothing.
 
 ## Items
 
-Glowing `?` boxes sit on the road in groups of three across the lanes. Driving through one hands you a random item, and the box comes back after seven seconds. You can hold only one item at a time, and a new box waits while your hands are full.
+The item roll is weighted by your current position so the pack stays in touch:
 
-| Item | Chance | What it does |
+| Item | Icon | Effect |
 | --- | --- | --- |
-| Boost | 40% | Two seconds of extra thrust with a higher top speed |
-| Shield | 35% | Seven seconds of protection; it absorbs one rear-end hit and slows the rival you hit |
-| Slip Trap | 25% | Drops a trap just behind your kart that stays live for 18 seconds; any rival who touches it loses 40% of their speed for about 1.7 seconds |
+| Turbo Kite | amber diamond kite with a tail | 2.4 seconds of stronger thrust, about 1.45× top speed |
+| Bubble Shield | cyan bubble with a highlight | holds until it absorbs one Tide Trap, or 10 seconds |
+| Tide Trap | blue water ripple | drops a trap behind you that spins out the next kart to touch it |
 
-Traps only catch rivals, so you can drive through your own handiwork safely.
+When you hold an item, the HUD slot in the bottom-right lights up with its icon and name; `[SPACE]` appears under it. The AI drivers pick up and use items too, with simple rules per driver style.
+
+## HUD
+
+- Top left: live position `POS n / 8` (it pops green when you gain a place, red when you lose one).
+- Top centre: the race clock.
+- Top right: `LAP n / 3` with current lap, total and best lap times.
+- Bottom left: the running order of all eight drivers with distance gaps.
+- Bottom right: the speedometer in km/h, an empty or filled item slot, and the drift charge meter while you drift.
+- Above the speedometer: a minimap of the circuit with every kart plotted as a dot, your dot ringed in white.
+- Centre: the `3 / 2 / 1 / GO!` countdown, `LAP n` and `FINAL LAP!` banners, and `FINISH!`.
+
+## Audio
+
+Every sound is synthesised with WebAudio (no audio files): a continuous engine hum that tracks speed and boost, countdown beeps, item pickup chimes, boost whooshes, drift tier blips, trap and shield sounds, collision thumps, lap and final-lap fanfares, and the finish jingle. Audio only starts after your first key press or click, and M mutes everything. If WebAudio is unavailable the game still runs silently.
 
 ## Run it offline
 
-Open `game/index.html` in any modern desktop browser. It works straight from the file system with no server, no internet connection and no install. The canvas scales to fit the window at 16:9.
+Open `game/index.html` in any modern desktop browser. It works from the file system with no server, no internet connection and no install. The 1280×720 playfield scales to fit the window (letterboxed on non-16:9 screens) and stays sharp on high-DPI displays.
 
-If you prefer a local address, for example to try it from another device on your network, serve the `game/` folder with any static file server, such as `python3 -m http.server`.
+Screenshot poses for capturing stills (each staged on a fixed seed, rendered without a running loop or audio, and setting `window.__SHOT_READY__ = true`):
 
-Screenshot poses for capturing stills:
+- `game/index.html?shot` (or `?shot=race`): mid-race on lap 2, third place, drifting through the container canyon with an item held.
+- `game/index.html?shot=title`: the title screen over the starting grid.
+- `game/index.html?shot=finish`: the results screen with you in first.
+- `game/index.html?shot=countdown` (or `?shot=grid`): the GO! moment on the starting grid.
 
-- `game/index.html?shot=grid` shows the starting grid under the countdown.
-- `game/index.html?shot=race` shows mid-race action with an item in hand.
-- `game/index.html?shot=finish` shows the results screen.
+Adding `&seed=N` changes the seed the staging uses.
 
-The `screenshots/` folder holds three matching captures: `1-grid.jpg`, `2-race.jpg` and `3-finish.jpg`.
+The `screenshots/` folder holds three captures taken from those poses: `1-grid.jpg`, `2-race.jpg` and `3-finish.jpg`.
+
+Other optional URL switches for testing: `?seed=N` fixes the race seed, `?auto=1` lets a simple autopilot steer your kart, `?mute=1` starts muted.
 
 ## Write the dossier
 
@@ -76,11 +96,9 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
 Before writing the dossier, the script checks the caps the scorer applies: at most 4 screenshots at 256 KiB each, at most 993 entries and 48 MiB under `game/`, `game/index.html` at most 1 MiB, and text within 160 KiB. If any cap is broken it prints every refusal it found with the measured value, exits with code 1, and writes no `dossier.json`.
 
-The exit code is 0 on success. `SUNSET HARBOR GP` is printed to stderr as a progress line.
-
 ## Project layout
 
-- `game/index.html` holds everything: track generation, physics, AI drivers, item logic, audio synthesis, HUD and menus.
+- `game/index.html` holds everything: track generation, physics, AI drivers, item logic, audio synthesis, HUD, menus and the screenshot poses.
 - `screenshots/` holds the three captures used as the dossier's images.
 - `main.ts` is the dossier builder, with `vendor/makefun-game.ts` providing `buildDossier` and the cap checks.
 - `LICENSE` is the MIT license.

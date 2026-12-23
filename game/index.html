@@ -284,14 +284,13 @@ const race = {
   state: STATE.TITLE,
   raceTime: 0,            // race clock, fixed steps, only while RACING
   countdown: 0,           // seconds elapsed in COUNTDOWN
-  countdownBeep: 4,       // last beep index played (3,2,1,0=GO)
   msg: null,              // { text, sub, color, t, dur, big }
-  racers: [], player: null, traps: [], particles: [], carSegs: [],
-  seed: 1, paused: false, focusPaused: false,
-  finishSeen: false, bestLap: null,
+  racers: [], player: null, traps: [], particles: [],
+  seed: 1,
+  finishSeen: false, finishCount: 0,
   muted: false, flash: 0, flashColor: '#fff',
   shake: 0, hitCooldown: 0,
-  autopilot: false,       // optional: let the AI drive the player's kart (?auto)
+  autopilot: false,       // optional: the demo driver steers the player's kart (?auto=1)
 };
 
 const ITEMS = { BOOST: 'boost', SHIELD: 'shield', BANANA: 'banana' };
@@ -328,13 +327,11 @@ function resetRace(seed) {
   visRnd = makePrng((race.seed ^ 0x9E3779B9) >>> 0);
   race.raceTime = 0;
   race.countdown = 0;
-  race.countdownBeep = 4;
+  race.lastBeep = 4;
   race.msg = null;
   race.traps.length = 0;
   race.particles.length = 0;
-  race.carSegs.length = 0;
   race.flash = 0; race.shake = 0; race.hitCooldown = 0;
-  race.bestLap = null;
   race.finishSeen = false;
   race.finishCount = 0;
   for (const s of segments) {
@@ -623,20 +620,19 @@ function updatePlayer(r, input, dt) {
   r.driftYaw = damp(r.driftYaw, r.drifting ? -r.driftDir * 0.34 : 0, 9, dt);
   r.visualSteer = damp(r.visualSteer, r.drifting && r.steerInput === 0 ? r.driftDir * 0.65 : r.steer, 10, dt);
 
-  // throttle, brake, coasting
-  let target = CFG.MAX_SPEED * (r.boostTimer > 0 ? CFG.BOOST_MULT : 1);
-  if (r.boostTimer > 0 && throttle) target = CFG.MAX_SPEED * CFG.BOOST_MULT;
+  // throttle, brake (then reverse), coasting; a boost overrides the normal top speed
+  const target = CFG.MAX_SPEED * (r.boostTimer > 0 ? CFG.BOOST_MULT : 1);
   if (spinning) {
     r.speed = approach(r.speed, CFG.MAX_SPEED * 0.22, dt * CFG.MAX_SPEED * 1.2);
   } else if (throttle) {
-    if (r.boostTimer > 0) r.speed = approach(r.speed, target, dt * CFG.MAX_SPEED * 1.9);
-    else r.speed = approach(r.speed, target, dt * (r.speed > target ? CFG.BRAKE : CFG.ACCEL));
+    r.speed = approach(r.speed, target, dt * (r.boostTimer > 0 ? CFG.MAX_SPEED * 1.9 : CFG.ACCEL));
   } else if (brake) {
     if (r.speed > 0) r.speed = approach(r.speed, 0, dt * CFG.BRAKE);
     else r.speed = approach(r.speed, -CFG.MAX_SPEED * 0.22, dt * CFG.ACCEL * 0.8);
   } else {
-    r.speed = approach(r.speed, 0, dt * CFG.DECEL);
+    r.speed = approach(r.speed, 0, dt * (r.speed > target ? CFG.BRAKE : CFG.DECEL));
   }
+  if (r.boostTimer > 0 && r.speed > target && !throttle) r.speed = approach(r.speed, target, dt * CFG.BRAKE);
 
   // off-road: grass/sand slows the kart to a crawl
   r.offroad = Math.abs(r.offset) > 1;
@@ -645,7 +641,7 @@ function updatePlayer(r, input, dt) {
     r.bump = Math.max(r.bump, 0.5);
   }
   if (r.offroad && r.speed > 0 && visRnd() < dt * 30) {
-    spawnParticle('dust', W / 2 + (r.offset - 0) * 0, H - 40);
+    spawnParticle('puff', W / 2 + r.steer * 30 + (visRnd() - 0.5) * 60, H - 128 - visRnd() * 50, (visRnd() - 0.5) * 80, 30 + visRnd() * 40, 0.5, 9 + visRnd() * 8, 'rgba(222,214,180,0.5)', -10, 0);
   }
   applyWall(r, seg);
   r.totalDist += r.speed * dt;
@@ -2108,15 +2104,15 @@ function drawFinishOverlay(mini) {
   const won = p.rank === 1;
   // big placement
   const ord = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH', '7TH', '8TH'][p.rank - 1];
-  ctx.save(); ctx.translate(px + 132, py + 150);
-  if (won) { // trophy
-    ctx.fillStyle = '#ffd166'; roundRect(ctx, -34, -66, 68, 62, 12); ctx.fill();
-    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(-40, -42, 22, Math.PI * 0.5, Math.PI * 1.5); ctx.stroke(); ctx.beginPath(); ctx.arc(40, -42, 22, -Math.PI * 0.5, Math.PI * 0.5); ctx.stroke();
-    ctx.fillStyle = '#c98a1c'; ctx.fillRect(-8, -6, 16, 22); ctx.fillRect(-30, 14, 60, 16);
-    ctx.fillStyle = '#fff3e0'; ctx.font = '700 40px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('1', 0, -38);
+  if (won) { // trophy, left of the placement
+    ctx.save(); ctx.translate(px + 74, py + 128);
+    ctx.fillStyle = '#ffd166'; roundRect(ctx, -32, -58, 64, 58, 12); ctx.fill();
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(-38, -36, 20, Math.PI * 0.5, Math.PI * 1.5); ctx.stroke(); ctx.beginPath(); ctx.arc(38, -36, 20, -Math.PI * 0.5, Math.PI * 0.5); ctx.stroke();
+    ctx.fillStyle = '#c98a1c'; ctx.fillRect(-8, -4, 16, 20); ctx.fillRect(-28, 14, 56, 16);
+    ctx.fillStyle = '#fff3e0'; ctx.font = '700 34px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('1', 0, -34);
+    ctx.restore();
   }
-  ctx.restore();
-  hudText(ord, px + 236, py + 146, 96, won ? '#ffd166' : '#fff3e0', 'left');
+  hudText(ord, px + (won ? 150 : 66), py + 146, 96, won ? '#ffd166' : '#fff3e0', 'left');
   hudText(won ? 'HARBOR CHAMPION!' : p.rank <= 3 ? 'ON THE PODIUM!' : 'GOOD RACE!', px + 450, py + 124, 26, '#ffb347', 'left');
   hudText('TOTAL ' + formatTime(p.finishTime), px + 450, py + 160, 22, '#fff3e0', 'left', 'ui-monospace, Menlo, Consolas, monospace');
   hudText('BEST LAP ' + (p.bestLap !== null ? formatTime(p.bestLap) : '--'), px + 450, py + 190, 19, '#dfe7ef', 'left', 'ui-monospace, Menlo, Consolas, monospace');
@@ -2160,10 +2156,11 @@ race.bestSaved = readBest();
 function syncInput() {
   input.up = keysDown.has('up'); input.down = keysDown.has('down');
   input.left = keysDown.has('left'); input.right = keysDown.has('right');
-  input.drift = keysDown.has('shift');
+  input.drift = keysDown.has('shift') || (race.autopilot && autoDrift);
   race.accelHeld = input.up || (race.state === STATE.COUNTDOWN && false);
 }
 
+let autoDrift = false;   // the ?auto=1 driver's SHIFT key
 /* ---- state transitions: every change goes through setState ---- */
 let lastState = null;
 function setState(next) {
@@ -2171,8 +2168,7 @@ function setState(next) {
   const prev = race.state;
   race.state = next;
   if (next === STATE.COUNTDOWN) {
-    race.countdown = 0; race.countdownBeep = 4;
-    race.lastTick = 4;
+    race.countdown = 0; race.lastBeep = 4;
   } else if (next === STATE.RACING) {
     if (prev === STATE.COUNTDOWN) Sfx.beep(true);
   } else if (next === STATE.PAUSED) {
@@ -2254,16 +2250,19 @@ function updateRacing(dt) {
   updateCarSegments(p);
 }
 
-/** Simple autopilot that steers the player's kart (?auto=1): aim at the inside line of the bends ahead. */
+/** Simple autopilot that steers the player's kart (?auto=1): aim at the inside of the bends and drift through them. */
 function driveAuto(p, dt) {
   const seg = segAt(p.totalDist);
-  let bend = 0;
-  for (let k = 1; k <= 8; k++) bend += segments[modulo(seg.index + k, segments.length)].curve * (k / 8);
-  const target = clamp(bend * 0.2, -0.82, 0.82);
+  let bend = 0, bendNow = 0;
+  for (let k = 0; k < 8; k++) { const c = segments[modulo(seg.index + k, segments.length)].curve; if (k < 3) bendNow += c; bend += c * ((k + 1) / 8); }
+  const target = clamp(bend * 0.22, -0.8, 0.8);
   const d = target - p.offset;
   input.left = d < -0.05; input.right = d > 0.05;
-  input.up = true;
   input.down = false;
+  // hold Shift while steering on a real bend, let go on the straight soak up the boost
+  autoDrift = p.drifting ? Math.abs(bendNow) > 1.2 : (Math.abs(bendNow) > 1.8 && Math.abs(d) < 0.5);
+  if (autoDrift) { if (bendNow > 0) { input.left = false; input.right = true; } else { input.left = true; input.right = false; } }
+  input.up = true;
 }
 
 function updateFinished(dt) {
@@ -2348,7 +2347,7 @@ canvas.addEventListener('pointerdown', (ev) => {
   const pt = pointerToLogical(ev);
   if (hit(race.muteBox, pt.x, pt.y)) { toggleMute(); return; }
   if (race.state === STATE.TITLE) {
-    if (hit(race.titleButton, pt.x, pt.y) || pt.y > 180) { Sfx.click(); startRace(); }
+    if (hit(race.titleButton, pt.x, pt.y) || pt.y > 170) { Sfx.click(); startRace(); } // button, or anywhere on the scene below the title text
     return;
   }
   if (race.state === STATE.RACING) {
